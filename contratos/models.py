@@ -1,8 +1,7 @@
-from datetime import date
-
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from config.utils import add_months
@@ -70,7 +69,7 @@ class Contrato(models.Model):
             return 'Rescindido'
         if not self.data_inicio or not self.vigencia:
             return '—'
-        hoje = date.today()
+        hoje = timezone.localdate()  # data em America/Sao_Paulo, não a do sistema (UTC no Railway)
         if hoje < self.data_inicio:
             return 'Futuro'
         if hoje <= add_months(self.data_inicio, self.vigencia):
@@ -95,10 +94,10 @@ class Contrato(models.Model):
                 periodos.append({
                     'valor': valor_atual,
                     'inicio': inicio_atual,
-                    'fim': registro.history_date.date(),
+                    'fim': timezone.localdate(registro.history_date),
                 })
                 valor_atual = registro.valor_aluguel
-                inicio_atual = registro.history_date.date()
+                inicio_atual = timezone.localdate(registro.history_date)
 
         periodos.append({'valor': valor_atual, 'inicio': inicio_atual, 'fim': None})
         return periodos
@@ -106,7 +105,7 @@ class Contrato(models.Model):
     def clean(self):
         if self.vigencia is not None and self.vigencia <= 0:
             raise ValidationError({'vigencia': 'A vigência deve ser de pelo menos 1 mês.'})
-        if self.dia_vencimento and not (1 <= self.dia_vencimento <= 28):
+        if self.dia_vencimento is not None and not (1 <= self.dia_vencimento <= 28):
             raise ValidationError({'dia_vencimento': 'O dia de vencimento deve ser entre 1 e 28.'})
         if self.rescindido_em and self.data_inicio and self.rescindido_em < self.data_inicio:
             raise ValidationError({'rescindido_em': 'A data de rescisão não pode ser anterior ao início do contrato.'})

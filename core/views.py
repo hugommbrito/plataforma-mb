@@ -35,7 +35,11 @@ def dashboard_callback(request, context):
         "total_imoveis": total,
         "imoveis_alugados": alugados,
         "valor_interno_total": formatar_moeda(
-            sum(i.valor_interno for i in imoveis if i.valor_interno) or None
+            sum(
+                i.valor_interno
+                for i in imoveis.prefetch_related("imovelproprietario_set__proprietario")
+                if i.valor_interno
+            ) or None
         ),
         "kpi_imoveis_sub": f"{estados} estado{'s' if estados != 1 else ''}",
         "kpi_alugados_sub": f"{ocupacao}% ocupação",

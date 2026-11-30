@@ -1,10 +1,10 @@
 from django import forms
-from django.contrib.contenttypes.fields import GenericRelation
 from django.contrib.contenttypes.models import ContentType
 
 from config.dynamic_form import DynamicSchemaFormMixin
 from unfold.widgets import UnfoldAdminSelectWidget
 from .models import Documento
+from .utils import modelos_documentaveis
 
 
 class _DynamicChoiceField(forms.ChoiceField):
@@ -14,17 +14,9 @@ class _DynamicChoiceField(forms.ChoiceField):
 
 
 def _choices_entidades():
-    """Detecta dinamicamente modelos com GenericRelation(Documento) via introspecção."""
-    modelos = []
-    from django.apps import apps
-    for model in apps.get_models():
-        for field in model._meta.get_fields():
-            if isinstance(field, GenericRelation) and field.related_model is Documento:
-                modelos.append(model)
-                break
-    modelos.sort(key=lambda m: m._meta.verbose_name)
+    """Entidades que aceitam documentos, detectadas por introspecção."""
     choices = [('', '---------')]
-    for model in modelos:
+    for model in modelos_documentaveis():
         ct = ContentType.objects.get_for_model(model)
         choices.append((ct.pk, model._meta.verbose_name.capitalize()))
     return choices

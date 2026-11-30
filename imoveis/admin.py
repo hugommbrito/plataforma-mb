@@ -51,12 +51,15 @@ class ImovelAdmin(DynamicSchemaAdminMixin, ModelAdmin):
         ('Auditoria', {'classes': ['tab'], 'fields': ['criado_em', 'atualizado_em']}),
     ]
 
+    def get_queryset(self, request):
+        # As colunas calculadas (part. interna, valor interno, registro) leem as participações;
+        # com o prefetch, a listagem não faz consultas extras por linha.
+        return super().get_queryset(request).prefetch_related('imovelproprietario_set__proprietario')
+
     def changelist_view(self, request, extra_context=None):
         response = super().changelist_view(request, extra_context=extra_context)
         try:
-            qs = response.context_data['cl'].queryset.prefetch_related(
-                'imovelproprietario_set__proprietario'
-            )
+            qs = response.context_data['cl'].queryset
             total = sum(
                 (i.valor_interno or Decimal('0') for i in qs),
                 Decimal('0'),

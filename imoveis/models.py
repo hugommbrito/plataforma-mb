@@ -142,13 +142,22 @@ class Imovel(models.Model):
             return round(self.valor_mercado / self.area, 2)
         return None
 
+    def _participacoes(self):
+        """Participações com o proprietário carregado.
+
+        Usa o cache de prefetch_related('imovelproprietario_set__proprietario') quando existir,
+        para que listagens não façam consultas por imóvel; sem prefetch, faz uma consulta só.
+        """
+        if 'imovelproprietario_set' in getattr(self, '_prefetched_objects_cache', {}):
+            return list(self.imovelproprietario_set.all())
+        return list(self.imovelproprietario_set.select_related('proprietario'))
+
     @property
     def participacao_interna_pct(self):
         """Soma das participações (0–1) dos proprietários com interno=True."""
         return sum(
-            ip.participacao
-            for ip in self.imovelproprietario_set.select_related('proprietario')
-            if ip.proprietario.interno
+            (ip.participacao for ip in self._participacoes() if ip.proprietario.interno),
+            Decimal('0'),
         )
 
     @property
@@ -167,10 +176,7 @@ class Imovel(models.Model):
         """
         if not self.titular_registro_id:
             return None
-        ids_proprietarios = {
-            ip.proprietario.pessoa_id
-            for ip in self.imovelproprietario_set.select_related('proprietario')
-        }
+        ids_proprietarios = {ip.proprietario.pessoa_id for ip in self._participacoes()}
         return self.titular_registro_id in ids_proprietarios
 
     @property

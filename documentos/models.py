@@ -19,7 +19,7 @@ def _nome_entidade(obj):
         'perfilproprietario': lambda o: o.pessoa.apelido or o.pessoa.nome,
         'perfilcliente':      lambda o: o.pessoa.apelido or o.pessoa.nome,
         'perfilimobiliaria':  lambda o: o.pessoa.nome,
-        'perfilfíador':       lambda o: o.pessoa.apelido or o.pessoa.nome,
+        'perfilfiador':       lambda o: o.pessoa.apelido or o.pessoa.nome,
     }
     return nomes.get(model_label, lambda o: str(o))(obj)
 
@@ -48,7 +48,7 @@ def _documento_upload_path(instance, filename):
         'perfilproprietario': lambda o: f'pessoas/{nome_slug(o)}/perfil-proprietario',
         'perfilcliente':      lambda o: f'pessoas/{nome_slug(o)}/perfil-cliente',
         'perfilimobiliaria':  lambda o: f'pessoas/{nome_slug(o)}/perfil-imobiliaria',
-        'perfilfíador':       lambda o: f'pessoas/{nome_slug(o)}/perfil-fiador',
+        'perfilfiador':       lambda o: f'pessoas/{nome_slug(o)}/perfil-fiador',
     }
 
     base = caminhos.get(model_label, lambda _: f'documentos/{model_label}')(obj)
@@ -139,7 +139,7 @@ class Documento(models.Model):
         ],
     }
 
-    arquivo = models.FileField(upload_to=_documento_upload_path)
+    arquivo = models.FileField(upload_to=_documento_upload_path, max_length=255)
     tipo = models.CharField(max_length=2, choices=Tipo.choices)
     descricao = models.CharField('descrição', max_length=200, blank=True)
     vencimento = models.DateField(

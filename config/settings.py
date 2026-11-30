@@ -132,7 +132,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+# Uploads quando o R2 não está configurado (ex.: CI). Sem isso o FileSystemStorage grava
+# relativo ao diretório atual, em caminhos como imoveis/<slug>/..., dentro dos pacotes dos apps.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # Cloudflare R2 (django-storages via S3Boto3)
 _R2_CONFIGURED = all([
@@ -152,6 +156,10 @@ if _R2_CONFIGURED:
     AWS_DEFAULT_ACL = 'private'
     AWS_QUERYSTRING_AUTH = True
     AWS_QUERYSTRING_EXPIRE = 3600  # URLs assinadas expiram em 1h
+    # O nome do arquivo é derivado de data + tipo + entidade, então dois uploads no mesmo dia
+    # colidem. Sem isto o padrão do django-storages (True) apaga o arquivo anterior no bucket;
+    # com False, o segundo ganha um sufixo aleatório.
+    AWS_S3_FILE_OVERWRITE = False
 
     STORAGES = {
         'default': {'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage'},
@@ -162,5 +170,14 @@ if _R2_CONFIGURED:
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Segurança quando roda no Railway (ambientes dev e produção). O proxy do Railway termina o TLS
+# e repassa X-Forwarded-Proto. Localmente e nos testes nada disto é ativado.
+# SECURE_SSL_REDIRECT fica de fora de propósito: se o cabeçalho faltar, viraria loop de redirect.
+if env('RAILWAY_ENVIRONMENT_NAME', default=''):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 dias, sem includeSubDomains nem preload
 
 from config.unfold_config import UNFOLD  # noqa: E402
