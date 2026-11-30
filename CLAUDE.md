@@ -52,7 +52,7 @@ Uma pessoa (PF ou PJ) pode exercer múltiplos papéis simultaneamente (mesmo CPF
 - Model única `Pessoa` com dados comuns (nome, CPF/CNPJ `unique=True`, contato, endereço, tipo PF/PJ).
 - Cada papel é um `Perfil*` separado com `OneToOneField` para `Pessoa`. MVP tem 4 perfis: `PerfilProprietario`, `PerfilCliente`, `PerfilImobiliaria`, `PerfilFiador`. `PerfilConstrutora` está no backlog.
 - Cada perfil carrega **apenas** os campos específicos daquele papel.
-- `cpf_cnpj` persiste **apenas dígitos** no banco (11=CPF, 14=CNPJ), campo opcional (`blank=True`). Formatação e máscara progressiva feitas via `CpfCnpjWidget` + `CpfCnpjField` em `pessoas/widgets.py` e `pessoas/forms.py`.
+- `cpf_cnpj` persiste **apenas dígitos** no banco (11=CPF, 14=CNPJ), campo opcional (`blank=True, null=True`). Sem documento grava **`NULL`, nunca `''`**: a coluna é única e só `NULL` pode se repetir (`Pessoa.save()` normaliza; o form usa `empty_value=None`). Formatação e máscara progressiva feitas via `CpfCnpjWidget` + `CpfCnpjField` em `pessoas/widgets.py` e `pessoas/forms.py`.
 - `PerfilProprietario` tem flag `interno` (BooleanField) para distinguir membros da família/holding de terceiros.
 - FKs de outras models apontam para o **perfil**, nunca para `Pessoa` direto. Ex.: `Contrato.cliente → PerfilCliente`. Isso restringe os dropdowns aos papéis corretos.
 - `on_delete=PROTECT` em todas as FKs de perfis — nunca apagar pessoas com histórico (exigência IR/auditoria).
@@ -108,3 +108,5 @@ Detalhamento completo em [planejamento.html](planejamento.html) e [historias_usu
 - Considerar produção em Railway + Neon + R2 ao propor configurações.
 - Automações e tarefas agendadas: primeira escolha são **migrations** e **management commands** (acionados por Railway cron).
 - Sempre rodar `python manage.py check` antes de `makemigrations`. Venv em `.venv/bin/activate`.
+- Testes: `DATABASE_URL=sqlite:///:memory: python manage.py test`. O settings não tem fallback para sqlite; sem essa variável os testes tentariam criar um banco de teste no Neon apontado pelo `.env`.
+- Carga inicial de dados: `python manage.py importar_planilha <xlsx>` (`core/management/commands/`) lê a planilha "Controle Patrimonial" e cria imóveis, proprietários, participações e titulares de registro. Simula por padrão (transação desfeita no final); `--commit` grava. Casa imóveis por `nome` e pessoas por `apelido`, e nunca sobrescreve campo já preenchido. A planilha fica em `external docs/`, fora do git.

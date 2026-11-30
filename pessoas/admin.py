@@ -82,12 +82,12 @@ class PessoaAdmin(ModelAdmin):
 
     @admin.display(description='CPF / CNPJ')
     def cpf_cnpj_formatado(self, obj):
-        d = obj.cpf_cnpj
+        d = obj.cpf_cnpj or ''
         if len(d) == 11:
             return f'{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:11]}'
         if len(d) == 14:
             return f'{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:14]}'
-        return d
+        return d or '—'
 
     @admin.display(description='Papéis')
     def papeis(self, obj):

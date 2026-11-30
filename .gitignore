@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# Planilhas e documentos de origem (dados patrimoniais e pessoais) — nunca versionar
+external docs/
+
 # Django
 staticfiles/
 

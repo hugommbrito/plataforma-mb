@@ -19,7 +19,8 @@ class CpfCnpjField(forms.CharField):
 
 
 class PessoaForm(forms.ModelForm):
-    cpf_cnpj = CpfCnpjField(label='CPF / CNPJ', required=False)
+    # empty_value=None: sem documento grava NULL (ver comentário em Pessoa.cpf_cnpj).
+    cpf_cnpj = CpfCnpjField(label='CPF / CNPJ', required=False, empty_value=None)
 
     class Meta:
         from .models import Pessoa
