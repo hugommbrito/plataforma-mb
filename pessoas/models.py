@@ -12,10 +12,13 @@ class Pessoa(models.Model):
     nome = models.CharField(max_length=200)
     apelido = models.CharField(max_length=200, blank=True)
     # Armazena apenas dígitos (11 = CPF, 14 = CNPJ). Formatação feita no widget.
+    # Sem documento é NULL, nunca '': a coluna é única e o Postgres só aceita
+    # repetição de NULL — com '' apenas uma pessoa poderia ficar sem CPF/CNPJ.
     cpf_cnpj = models.CharField(
         max_length=14,
         unique=True,
         blank=True,
+        null=True,
         validators=[RegexValidator(r'^\d{11}$|^\d{14}$', 'Informe 11 dígitos (CPF) ou 14 dígitos (CNPJ).')],
     )
     email = models.EmailField(blank=True)
@@ -34,6 +37,10 @@ class Pessoa(models.Model):
 
     def __str__(self):
         return self.apelido if self.apelido else self.nome
+
+    def save(self, *args, **kwargs):
+        self.cpf_cnpj = self.cpf_cnpj or None
+        super().save(*args, **kwargs)
 
 
 # Usado em: ImovelProprietario (participação no imóvel), recibo de aluguel, relatório de IR, DRE por imóvel.
