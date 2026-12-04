@@ -8,24 +8,12 @@ from unfold.utils import display_for_label
 
 from config.dynamic_form import DynamicSchemaAdminMixin, build_conditional_fields, build_meta_field_names
 from .forms import DocumentoForm
-from .models import Documento
+from .models import TIPOS_POR_ENTIDADE, Documento
 
 T = Documento.Tipo
 
 _CONDITIONAL_FIELDS = build_conditional_fields(Documento.METADADOS_SCHEMA)
 _META_FIELD_NAMES = build_meta_field_names(Documento.METADADOS_SCHEMA)
-
-# Fonte única dos tipos permitidos por entidade.
-# Chave = ContentType.model (model_name em minúsculas), valor = lista de Tipo.
-TIPOS_POR_ENTIDADE = {
-    'imovel':             [T.MATRICULA, T.ESCRITURA, T.IPTU, T.LICENCA, T.CND_MUNICIPAL, T.FICHA_CADASTRAL, T.CERTIDAO_REGISTRO, T.CERTIDAO_INT_TEOR, T.ESCRITURA_PUBLICA, T.OUTRO],
-    'contrato':           [T.CONTRATO, T.ADITIVO, T.COMPROVANTE, T.SEGURO, T.OUTRO],
-    'pessoa':             [T.IDENTIDADE, T.COMPROVANTE_RENDA, T.PROCURACAO, T.OUTRO],
-    'perfilproprietario': [T.IDENTIDADE, T.PROCURACAO, T.OUTRO],
-    'perfilcliente':      [T.IDENTIDADE, T.COMPROVANTE_RENDA, T.CONSULTA_CREDITO, T.OUTRO],
-    'perfilimobiliaria':  [T.IDENTIDADE, T.PROCURACAO, T.LICENCA, T.OUTRO],
-    'perfilfiador':       [T.IDENTIDADE, T.COMPROVANTE_RENDA, T.CONSULTA_CREDITO, T.OUTRO],
-}
 
 
 class _DocumentoInlineBase(GenericTabularInline):

@@ -1,0 +1,65 @@
+name: CI
+
+# Roda nos PRs (dev → main) e a cada push em dev, antes do Railway publicar.
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: ci
+      DATABASE_URL: sqlite:///:memory:
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Checks do Django
+        run: python manage.py check
+      - name: Migrations em dia
+        run: python manage.py makemigrations --check --dry-run
+      - name: Testes
+        run: python manage.py test
+      - name: Schema OpenAPI válido e versionado
+        # Se falhar: rode `npm run gen:api` em frontend/ e versione openapi.yaml e src/api/schema.d.ts.
+        run: |
+          python manage.py spectacular --validate --fail-on-warn --file frontend/openapi.yaml
+          git diff --exit-code frontend/openapi.yaml
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Tipos da API em dia com openapi.yaml
+        run: |
+          npx openapi-typescript openapi.yaml -o src/api/schema.d.ts
+          git diff --exit-code src/api/schema.d.ts
+      - run: npm run lint
+      - run: npm run test
+      - name: Typecheck + build
+        run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Imagem do Railway compila
+        run: docker build -t plataforma-mb:ci .

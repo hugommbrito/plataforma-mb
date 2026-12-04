@@ -2,8 +2,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.contenttypes.models import ContentType
 from django.http import JsonResponse
 
-from .admin import TIPOS_POR_ENTIDADE
-from .models import Documento
+from .models import TIPOS_POR_ENTIDADE, Documento
 from .utils import modelos_documentaveis
 
 T = Documento.Tipo

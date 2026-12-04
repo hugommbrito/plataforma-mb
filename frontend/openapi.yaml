@@ -1,0 +1,759 @@
+openapi: 3.0.3
+info:
+  title: Plataforma MB — API
+  version: '1'
+paths:
+  /api/v1/acessos/:
+    get:
+      operationId: acessos_list
+      description: Registro de acessos. Exige core.view_registroacesso (Gestor e superusuário).
+      parameters:
+      - in: query
+        name: acao
+        schema:
+          type: string
+          title: Ação
+          enum:
+          - DOWNLOAD
+          - EXPORTACAO
+          - LOGIN
+          - LOGIN_FALHOU
+          - LOGOUT
+          - VISUALIZACAO
+        description: |-
+          * `LOGIN` - Login
+          * `LOGIN_FALHOU` - Login recusado
+          * `LOGOUT` - Logout
+          * `VISUALIZACAO` - Visualização
+          * `DOWNLOAD` - Download
+          * `EXPORTACAO` - Exportação
+      - in: query
+        name: ate
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: de
+        schema:
+          type: string
+          format: date
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: tamanho
+        required: false
+        in: query
+        description: Número de resultados a serem retornados por página.
+        schema:
+          type: integer
+      - in: query
+        name: usuario
+        schema:
+          type: string
+      tags:
+      - acessos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRegistroAcessoList'
+          description: ''
+  /api/v1/acessos/exportacao/:
+    post:
+      operationId: acessos_exportacao_create
+      description: A exportação .xlsx é gerada no navegador; a SPA avisa aqui para
+        ficar no registro de acessos.
+      tags:
+      - acessos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportacaoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExportacaoRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExportacaoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/csrf/:
+    get:
+      operationId: auth_csrf_retrieve
+      description: Define o cookie csrftoken. A SPA chama ao abrir, antes do primeiro
+        POST.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/senha/:
+    post:
+      operationId: auth_senha_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrocaSenhaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TrocaSenhaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TrocaSenhaRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SenhaAlterada'
+          description: ''
+  /api/v1/busca/:
+    get:
+      operationId: busca_list
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Termo (mínimo 2 caracteres)
+        required: true
+      tags:
+      - busca
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResultadoBusca'
+          description: ''
+  /api/v1/dashboard/:
+    get:
+      operationId: dashboard_retrieve
+      tags:
+      - dashboard
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+          description: ''
+  /api/v1/meta/:
+    get:
+      operationId: meta_retrieve
+      description: |-
+        Tudo o que a SPA precisa para montar selects e formulários dinâmicos, numa chamada só.
+
+        Muda apenas com deploy, então a SPA guarda em cache pela sessão inteira.
+      tags:
+      - meta
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+          description: ''
+  /api/v1/meta/municipios/:
+    get:
+      operationId: meta_municipios_retrieve
+      description: Municípios já usados nos imóveis, agrupados por UF (sugestões do
+        campo município).
+      parameters:
+      - in: query
+        name: uf
+        schema:
+          type: string
+        description: 'Filtra por UF (ex.: PB)'
+      tags:
+      - meta
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+          description: ''
+components:
+  schemas:
+    AcaoEnum:
+      enum:
+      - LOGIN
+      - LOGIN_FALHOU
+      - LOGOUT
+      - VISUALIZACAO
+      - DOWNLOAD
+      - EXPORTACAO
+      type: string
+      description: |-
+        * `LOGIN` - Login
+        * `LOGIN_FALHOU` - Login recusado
+        * `LOGOUT` - Logout
+        * `VISUALIZACAO` - Visualização
+        * `DOWNLOAD` - Download
+        * `EXPORTACAO` - Exportação
+    Ambiente:
+      type: object
+      properties:
+        nome:
+          type: string
+        tom:
+          $ref: '#/components/schemas/TomEnum'
+      required:
+      - nome
+      - tom
+    CadastroIncompleto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        faltando:
+          type: array
+          items:
+            type: string
+      required:
+      - faltando
+      - id
+      - nome
+    CampoSchema:
+      type: object
+      properties:
+        campo:
+          type: string
+        label:
+          type: string
+        tipo:
+          $ref: '#/components/schemas/CampoSchemaTipoEnum'
+        obrigatorio:
+          type: boolean
+      required:
+      - campo
+      - label
+      - obrigatorio
+      - tipo
+    CampoSchemaTipoEnum:
+      enum:
+      - texto
+      - numero
+      - decimal
+      - data
+      - booleano
+      type: string
+      description: |-
+        * `texto` - texto
+        * `numero` - numero
+        * `decimal` - decimal
+        * `data` - data
+        * `booleano` - booleano
+    ContratoVencendo:
+      type: object
+      properties:
+        id:
+          type: integer
+        imovel:
+          type: string
+        cliente:
+          type: string
+        data_fim:
+          type: string
+          format: date
+        dias:
+          type: integer
+      required:
+      - cliente
+      - data_fim
+      - dias
+      - id
+      - imovel
+    Dashboard:
+      type: object
+      properties:
+        hoje:
+          type: string
+          format: date
+        kpis:
+          $ref: '#/components/schemas/Kpis'
+        por_status:
+          type: array
+          items:
+            $ref: '#/components/schemas/PorStatus'
+        por_uf:
+          type: array
+          items:
+            $ref: '#/components/schemas/PorUf'
+        contratos_vencendo:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContratoVencendo'
+        documentos_vencendo:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentoVencendo'
+        cadastro_incompleto:
+          type: array
+          items:
+            $ref: '#/components/schemas/CadastroIncompleto'
+      required:
+      - cadastro_incompleto
+      - contratos_vencendo
+      - documentos_vencendo
+      - hoje
+      - kpis
+      - por_status
+      - por_uf
+    DocumentoVencendo:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+        descricao:
+          type: string
+        vinculado_a:
+          type: string
+        vencimento:
+          type: string
+          format: date
+        dias:
+          type: integer
+          description: Negativo = vencido
+      required:
+      - descricao
+      - dias
+      - id
+      - tipo
+      - vencimento
+      - vinculado_a
+    EntidadeDocumentavel:
+      type: object
+      properties:
+        chave:
+          type: string
+        label:
+          type: string
+        content_type_id:
+          type: integer
+      required:
+      - chave
+      - content_type_id
+      - label
+    Enums:
+      type: object
+      properties:
+        pessoa_tipo:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        imovel_tipo:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        imovel_status:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        contrato_indice:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        garantia_tipo:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+        documento_tipo:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opcao'
+      required:
+      - contrato_indice
+      - documento_tipo
+      - garantia_tipo
+      - imovel_status
+      - imovel_tipo
+      - pessoa_tipo
+    ExportacaoRequest:
+      type: object
+      properties:
+        tela:
+          type: string
+          minLength: 1
+          maxLength: 100
+        linhas:
+          type: integer
+          minimum: 0
+      required:
+      - linhas
+      - tela
+    Kpis:
+      type: object
+      properties:
+        total_imoveis:
+          type: integer
+        imoveis_locaveis:
+          type: integer
+        imoveis_alugados:
+          type: integer
+        ocupacao:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,4})?$
+          description: 0–1, sobre os locáveis
+        valor_mercado_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        valor_interno_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        contratos_vigentes:
+          type: integer
+        aluguel_mensal_contratado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - aluguel_mensal_contratado
+      - contratos_vigentes
+      - imoveis_alugados
+      - imoveis_locaveis
+      - ocupacao
+      - total_imoveis
+      - valor_interno_total
+      - valor_mercado_total
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - password
+      - username
+    Meta:
+      type: object
+      properties:
+        enums:
+          $ref: '#/components/schemas/Enums'
+        caracteristicas_schema:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/CampoSchema'
+        metadados_schema:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/CampoSchema'
+        tipos_por_entidade:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        entidades_documentaveis:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntidadeDocumentavel'
+        ufs:
+          type: array
+          items:
+            type: string
+      required:
+      - caracteristicas_schema
+      - entidades_documentaveis
+      - enums
+      - metadados_schema
+      - tipos_por_entidade
+      - ufs
+    Opcao:
+      type: object
+      properties:
+        valor:
+          type: string
+        label:
+          type: string
+      required:
+      - label
+      - valor
+    PaginatedRegistroAcessoList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistroAcesso'
+    PapelEnum:
+      enum:
+      - Superusuário
+      - Gestor
+      - Leitor
+      type: string
+      description: |-
+        * `Superusuário` - Superusuário
+        * `Gestor` - Gestor
+        * `Leitor` - Leitor
+    PorStatus:
+      type: object
+      properties:
+        status:
+          type: string
+        total:
+          type: integer
+      required:
+      - status
+      - total
+    PorUf:
+      type: object
+      properties:
+        uf:
+          type: string
+        total:
+          type: integer
+        valor_mercado:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - total
+      - uf
+      - valor_mercado
+    RegistroAcesso:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        momento:
+          type: string
+          format: date-time
+          readOnly: true
+        usuario:
+          type: string
+          nullable: true
+          readOnly: true
+        acao:
+          allOf:
+          - $ref: '#/components/schemas/AcaoEnum'
+          title: Ação
+        acao_label:
+          type: string
+        alvo_repr:
+          type: string
+          title: Alvo
+          maxLength: 200
+        detalhe:
+          type: string
+          maxLength: 300
+        ip:
+          type: string
+          nullable: true
+      required:
+      - acao
+      - acao_label
+      - id
+      - momento
+      - usuario
+    ResultadoBusca:
+      type: object
+      properties:
+        tipo:
+          $ref: '#/components/schemas/ResultadoBuscaTipoEnum'
+        id:
+          type: integer
+        titulo:
+          type: string
+        subtitulo:
+          type: string
+        admin_url:
+          type: string
+          nullable: true
+      required:
+      - admin_url
+      - id
+      - subtitulo
+      - tipo
+      - titulo
+    ResultadoBuscaTipoEnum:
+      enum:
+      - pessoa
+      - imovel
+      - contrato
+      - documento
+      type: string
+      description: |-
+        * `pessoa` - pessoa
+        * `imovel` - imovel
+        * `contrato` - contrato
+        * `documento` - documento
+    SenhaAlterada:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    TomEnum:
+      enum:
+      - danger
+      - info
+      - success
+      type: string
+      description: |-
+        * `danger` - danger
+        * `info` - info
+        * `success` - success
+    TrocaSenhaRequest:
+      type: object
+      properties:
+        senha_atual:
+          type: string
+          minLength: 1
+        nova_senha:
+          type: string
+          minLength: 1
+      required:
+      - nova_senha
+      - senha_atual
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        nome:
+          type: string
+        papel:
+          $ref: '#/components/schemas/PapelEnum'
+        pode_editar:
+          type: boolean
+        is_superuser:
+          type: boolean
+        ambiente:
+          $ref: '#/components/schemas/Ambiente'
+        ia_disponivel:
+          type: boolean
+      required:
+      - ambiente
+      - ia_disponivel
+      - id
+      - is_superuser
+      - nome
+      - papel
+      - pode_editar
+      - username
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

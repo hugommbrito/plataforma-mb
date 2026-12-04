@@ -174,3 +174,18 @@ class Documento(models.Model):
             raise ValidationError({
                 'vencimento': f'Vencimento obrigatório para documentos do tipo "{self.get_tipo_display()}".'
             })
+
+
+T = Documento.Tipo
+
+# Fonte única dos tipos permitidos por entidade.
+# Chave = ContentType.model (model_name em minúsculas), valor = lista de Tipo.
+TIPOS_POR_ENTIDADE = {
+    'imovel':             [T.MATRICULA, T.ESCRITURA, T.IPTU, T.LICENCA, T.CND_MUNICIPAL, T.FICHA_CADASTRAL, T.CERTIDAO_REGISTRO, T.CERTIDAO_INT_TEOR, T.ESCRITURA_PUBLICA, T.OUTRO],
+    'contrato':           [T.CONTRATO, T.ADITIVO, T.COMPROVANTE, T.SEGURO, T.OUTRO],
+    'pessoa':             [T.IDENTIDADE, T.COMPROVANTE_RENDA, T.PROCURACAO, T.OUTRO],
+    'perfilproprietario': [T.IDENTIDADE, T.PROCURACAO, T.OUTRO],
+    'perfilcliente':      [T.IDENTIDADE, T.COMPROVANTE_RENDA, T.CONSULTA_CREDITO, T.OUTRO],
+    'perfilimobiliaria':  [T.IDENTIDADE, T.PROCURACAO, T.LICENCA, T.OUTRO],
+    'perfilfiador':       [T.IDENTIDADE, T.COMPROVANTE_RENDA, T.CONSULTA_CREDITO, T.OUTRO],
+}

@@ -6,7 +6,9 @@ Uso interno familiar (baixo volume). Responsável mora em Toronto (UTC-5), entã
 
 ## Stack
 
-- **Backend:** Django + Django Unfold (aproveita o Django Admin para CRUD, filtros, permissões e audit trail)
+- **Backend:** Django + Django Unfold. O admin virou back-office do superusuário; o uso do dia a dia migra, por entregas, para a SPA.
+- **API:** Django REST Framework em `/api/v1/` (sessão + CSRF, mesmo domínio), drf-spectacular (OpenAPI), django-filter
+- **Interface:** SPA em `frontend/` — React + Vite + TypeScript, TanStack Router/Query/Table, shadcn/ui + Tailwind v4, Recharts, Biome, Vitest
 - **Banco:** Neon Postgres (free/Launch — PITR cobre backup)
 - **Arquivos:** Cloudflare R2 via `django-storages` (S3-compatible, zero egress)
 - **Hospedagem:** Railway (sem cold start, deploy via git push, US$ 5/mês de crédito)
@@ -17,13 +19,13 @@ Não sugerir alternativas serverless (Vercel), AWS direto, OneDrive ou banco loc
 
 ## Deploy (Railway)
 
-O deploy é disparado automaticamente a cada `git push` para `main`. O Railway usa Nixpacks para detectar o projeto Python e instalar o `requirements.txt` na fase de build.
+O deploy é disparado a cada `git push` (ambiente dev em `dev`, produção em `main`). O build usa o `Dockerfile` multi-estágio (`railway.json` → builder `DOCKERFILE`; o Nixpacks está descontinuado): o Node 22 compila a SPA e a imagem final é Python 3.11 com `frontend/dist`. No container, `python` está no PATH e roda sem root.
 
-O start command definido em `railway.json` executa três etapas em sequência:
+O `CMD` executa `start.sh`: `collectstatic` → `migrate` → `gunicorn` (2 workers × 4 threads gthread, timeout 120 s). O Railway só manda tráfego para o deploy novo depois que `/api/v1/saude/` responde 200 (healthcheck, faz `SELECT 1`). Com `RAILWAY_ENVIRONMENT_NAME` definido, o settings aceita o host `healthcheck.railway.app` e liga cookies `Secure`, HSTS e o cabeçalho de proxy SSL.
 
-1. `collectstatic --noinput` — copia os arquivos estáticos (CSS/JS do Unfold e do admin) para `staticfiles/`, de onde o Whitenoise os serve em produção.
-2. `migrate` — aplica migrations pendentes no Neon Postgres antes de subir o servidor.
-3. `gunicorn config.wsgi --bind 0.0.0.0:$PORT` — inicia o servidor WSGI na porta dinâmica injetada pelo Railway (`$PORT`).
+Roteamento num domínio só: `/api/v1/` (DRF), `/api/schema/` e `/api/docs/` (só superusuário), `/admin/` (Unfold), `/static/` (WhiteNoise), arquivos da SPA na raiz (`WHITENOISE_ROOT = frontend/dist`; `assets/` com cache imutável) e qualquer outra rota cai no catch-all `core/spa.py`, que devolve o `index.html` sem cache.
+
+CI (`.github/workflows/ci.yml`, em PRs e pushes em `dev`): backend (check, migrations em dia, testes, schema OpenAPI válido e versionado), frontend (tipos da API em dia, lint, testes, build) e build da imagem Docker.
 
 ## Modelo operacional
 
@@ -31,9 +33,27 @@ Híbrido: administradora local cuida do dia-a-dia. O sistema cobre a camada estr
 
 ## Apps Django
 
-`pessoas`, `imoveis`, `contratos`, `financeiro`, `documentos`, `core` (Tarefa/Lembrete).
+`pessoas`, `imoveis`, `contratos`, `financeiro`, `documentos`, `core` (papéis, `RegistroAcesso`, API transversal; Tarefa/Lembrete na Fase 5). `core` fica por último em `INSTALLED_APPS`.
 
 `core/admin.py` registra `User` e `Group` com `ModelAdmin` do Unfold (substituindo os defaults do Django) e restringe visibilidade na sidebar a superusuários via `permission_superuser` em `config/unfold_config.py`.
+
+## API e SPA
+
+- **Estrutura:** cada app ganha um pacote `api/` (serializers, views, filtros); as rotas são agregadas em `config/api.py`. O que é transversal fica em `core/api/`: auth, meta, busca (⌘K), dashboard, acessos, saúde.
+- **Papéis:** grupos `Gestor` (edita tudo + vê acessos) e `Leitor` (só `view_*`), definidos em `core/papeis.py` e reaplicados a cada `migrate` (post_migrate do `core`). Alterações manuais nesses grupos pelo admin são desfeitas no próximo deploy. Usuário sem papel não entra na SPA; novos usuários não precisam ser staff.
+- **Permissão padrão:** `PapelPermission` (`core/api/permissions.py`): exige papel; em views de model aplica as permissões do model, inclusive `view_*` no GET; em `APIView` sem model, leitura para todos e escrita só para quem edita.
+- **Status:** sem sessão → **401** (o handler `core/api/excecoes.py` troca o 403 do DRF), sem permissão → 403, `ProtectedError` → **409** com `vinculados`, `ValidationError` do Django → 400 `{campo: [mensagens]}`.
+- **Validação única:** regras de negócio ficam nos models; serializers de escrita usam `ValidacaoDoModelMixin` (`core/api/serializers.py`), que roda `full_clean()` antes de gravar.
+- **Paginação:** só nas listas que crescem sem limite (documentos, tarefas, acessos, histórico), 50 por página (`core/api/paginacao.py`). Imóveis, contratos, pessoas e perfis vêm completos e a SPA filtra no navegador.
+- **Registro de acessos:** `registrar_acesso(request, acao, alvo=None, detalhe='')` em `core/models.py`. Já registra login (inclusive recusado), logout e exportação .xlsx; fichas e downloads entram nas entregas de cada módulo.
+- **Tipos no front:** `cd frontend && npm run gen:api` gera `openapi.yaml` e `src/api/schema.d.ts` (cliente `openapi-fetch` em `src/api/client.ts`). Versionar os dois sempre que a API mudar; o CI falha se estiverem desatualizados.
+- **Front — convenções:**
+  - Valores em R$ e % sempre via `<Valor>` / `useFormatarValor()` (respeitam o modo privacidade).
+  - Datas da API são datas puras: `formatarData()` não passa por `Date`.
+  - Tabelas com `DataTable` (busca sem acento, colunas, totais no rodapé via `meta.rodape`, exportação via `meta.exportar`).
+  - Rotas são declaradas em código em `src/router.tsx`, com páginas lazy; a navegação fica em `src/navegacao.ts`.
+  - O CLI do shadcn resolve o alias de `cn` errado: conferir os imports (`@/lib/utils`) e não aceitar o pacote npm `cn`.
+- **Dev local:** `python manage.py runserver` + `cd frontend && npm run dev` (Vite em :5173, proxy de `/api`, `/admin`, `/static` e `/documentos` mantendo o Host — dispensa CSRF_TRUSTED_ORIGINS). Front: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`.
 
 ## Domínio
 
@@ -108,5 +128,5 @@ Detalhamento completo em [planejamento.html](planejamento.html) e [historias_usu
 - Considerar produção em Railway + Neon + R2 ao propor configurações.
 - Automações e tarefas agendadas: primeira escolha são **migrations** e **management commands** (acionados por Railway cron).
 - Sempre rodar `python manage.py check` antes de `makemigrations`. Venv em `.venv/bin/activate`.
-- Testes: `DATABASE_URL=sqlite:///:memory: python manage.py test`. O settings não tem fallback para sqlite; sem essa variável os testes tentariam criar um banco de teste no Neon apontado pelo `.env`.
+- Testes: `DATABASE_URL=sqlite:///:memory: python manage.py test`. O settings não tem fallback para sqlite; sem essa variável os testes tentariam criar um banco de teste no Neon apontado pelo `.env`. O R2 fica desligado durante `manage.py test` (o `.env` local aponta para o bucket de dev); uploads de teste vão para `MEDIA_ROOT`.
 - Carga inicial de dados: `python manage.py importar_planilha <xlsx>` (`core/management/commands/`) lê a planilha "Controle Patrimonial" e cria imóveis, proprietários, participações e titulares de registro. Simula por padrão (transação desfeita no final); `--commit` grava. Casa imóveis por `nome` e pessoas por `apelido`, e nunca sobrescreve campo já preenchido. A planilha fica em `external docs/`, fora do git.

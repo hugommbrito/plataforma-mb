@@ -10,7 +10,9 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import sys
 from pathlib import Path
+
 import environ
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -49,11 +51,14 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'simple_history',
+    'rest_framework',
+    'django_filters',
+    'drf_spectacular',
     'pessoas',
     'imoveis',
     'contratos',
     'documentos',
-    'core',
+    'core',  # manter por último: o post_migrate dele sincroniza os papéis (core/papeis.py)
 ]
 
 MIDDLEWARE = [
@@ -139,7 +144,10 @@ MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # Cloudflare R2 (django-storages via S3Boto3)
-_R2_CONFIGURED = all([
+# Nunca nos testes: o .env local aponta para o bucket de dev, e um teste que cria Documento
+# mandaria arquivos de verdade para lá. Testes gravam em MEDIA_ROOT (sobrescrito por teste).
+_TESTANDO = len(sys.argv) > 1 and sys.argv[1] == 'test'
+_R2_CONFIGURED = not _TESTANDO and all([
     env('AWS_ACCESS_KEY_ID', default=None),
     env('AWS_SECRET_ACCESS_KEY', default=None),
     env('AWS_STORAGE_BUCKET_NAME', default=None),
@@ -171,10 +179,40 @@ if _R2_CONFIGURED:
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# API (/api/v1/) consumida pela SPA no mesmo domínio: sessão do Django + CSRF, sem CORS nem tokens.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['core.api.permissions.PapelPermission'],
+    'DEFAULT_FILTER_BACKENDS': ['django_filters.rest_framework.DjangoFilterBackend'],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'EXCEPTION_HANDLER': 'core.api.excecoes.tratar_excecao',
+    'DEFAULT_THROTTLE_RATES': {'login': '5/min'},
+    'COERCE_DECIMAL_TO_STRING': True,
+    'DATE_INPUT_FORMATS': ['iso-8601'],
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Plataforma MB — API',
+    'VERSION': '1',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SERVE_PERMISSIONS': ['core.api.permissions.SomenteSuperusuario'],
+    'COMPONENT_SPLIT_REQUEST': True,
+    'SCHEMA_PATH_PREFIX': '/api/v1',
+}
+
+# SPA (frontend/, build do Vite). O WhiteNoise serve os arquivos de frontend/dist na raiz do site
+# (/assets/..., /favicon.svg); as rotas da SPA caem no catch-all de config/urls.py, que devolve o
+# index.html. Os arquivos em assets/ têm hash no nome e podem ficar em cache para sempre.
+FRONTEND_DIST = BASE_DIR / 'frontend' / 'dist'
+WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
+WHITENOISE_IMMUTABLE_FILE_TEST = r'^/assets/.+-[A-Za-z0-9_-]{8,}\.\w+$'
+
 # Segurança quando roda no Railway (ambientes dev e produção). O proxy do Railway termina o TLS
 # e repassa X-Forwarded-Proto. Localmente e nos testes nada disto é ativado.
 # SECURE_SSL_REDIRECT fica de fora de propósito: se o cabeçalho faltar, viraria loop de redirect.
 if env('RAILWAY_ENVIRONMENT_NAME', default=''):
+    # Host usado pelo healthcheck do Railway durante o deploy (railway.json → healthcheckPath).
+    ALLOWED_HOSTS.append('healthcheck.railway.app')
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
